@@ -14,6 +14,34 @@ The Windows PC these scripts were first written for is **DREW-DESKTOP**, NIC MAC
 `192.168.0.149`-`192.168.0.254`, outside the DHCP pool that ends at `.148`).
 Update this note and the `.251` examples below if the IP ever changes.
 
+## Copy-paste quick runs
+
+Paste one line at a time into an elevated PowerShell window on the Windows PC.
+
+**Diagnostics (read-only - run this when SSH or OpenVPN misbehaves, then paste the output):**
+
+```powershell
+iwr -useb https://raw.githubusercontent.com/hydropump5/hermes-staging/main/windows/diagnostics.ps1 -OutFile "$env:TEMP\diagnostics.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\diagnostics.ps1"
+```
+
+**SSH access for Hermes:**
+
+```powershell
+iwr -useb https://raw.githubusercontent.com/hydropump5/hermes-staging/main/windows/bootstrap-ssh-access.ps1 -OutFile "$env:TEMP\bootstrap-ssh-access.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\bootstrap-ssh-access.ps1"
+```
+
+**OpenVPN server:**
+
+```powershell
+iwr -useb https://raw.githubusercontent.com/hydropump5/hermes-staging/main/windows/install-openvpn-server.ps1 -OutFile "$env:TEMP\install-openvpn-server.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\install-openvpn-server.ps1"
+```
+
+**Linux hosts (as root):**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/hydropump5/hermes-staging/main/linux/bootstrap-ssh-access.sh | sudo bash
+```
+
 ## Contents
 
 | Path | Platform | Purpose |
