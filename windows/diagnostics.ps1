@@ -13,7 +13,7 @@
     'Get-WindowsCapability' / sshd_config values to be readable.
 
 .EXAMPLE
-    iwr -useb https://raw.githubusercontent.com/hydropump5/hermes-staging/main/windows/diagnostics.ps1 -OutFile "$env:TEMP\diagnostics.ps1"
+    iwr -useb https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/windows/diagnostics.ps1 -OutFile "$env:TEMP\diagnostics.ps1"
     powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\diagnostics.ps1"
 #>
 #Requires -Version 5.1
@@ -62,21 +62,49 @@ if ($cap) { Write-Host ("Capability    : {0} = {1}" -f $cap.Name, $cap.State) } 
 $sshd = Get-Service -Name sshd -ErrorAction SilentlyContinue
 if ($sshd) { Write-Host ("sshd service  : {0}, StartType {1}" -f $sshd.Status, $sshd.StartType) } else { Write-Host 'sshd service  : not installed' }
 Get-Service -Name 'ssh*' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("service       : {0} = {1} ({2})" -f $_.Name, $_.Status, $_.StartType) }
-$sshdExe = Join-Path $env:SystemRoot 'System32\OpenSSH\sshd.exe'
-Write-Host ("sshd.exe      : {0} ({1})" -f (Test-Path -LiteralPath $sshdExe), $sshdExe)
-if (Test-Path -LiteralPath (Join-Path $env:SystemRoot 'System32\OpenSSH')) {
-    Get-ChildItem -LiteralPath (Join-Path $env:SystemRoot 'System32\OpenSSH') -ErrorAction SilentlyContinue |
-        ForEach-Object { Write-Host ("  OpenSSH dir : {0} ({1} bytes)" -f $_.Name, $_.Length) }
+foreach ($dir in @((Join-Path $env:ProgramFiles 'OpenSSH'), (Join-Path $env:SystemRoot 'System32\OpenSSH'))) {
+    $exe = Join-Path $dir 'sshd.exe'
+    Write-Host ("sshd.exe      : {0} ({1})" -f (Test-Path -LiteralPath $exe), $exe)
+    if (Test-Path -LiteralPath $dir) {
+        Get-ChildItem -LiteralPath $dir -ErrorAction SilentlyContinue |
+            ForEach-Object { Write-Host ("  OpenSSH dir : {0} ({1} bytes)" -f $_.Name, $_.Length) }
+    }
 }
 $rebootPending = (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') -or
                  (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired')
 Write-Host ("reboot pending: {0}" -f $rebootPending)
 
-$sshdConfig = Join-Path $env:ProgramData 'ssh\sshd_config'
-if (Test-Path -LiteralPath $sshdConfig) {
-    $lines = Get-Content -LiteralPath $sshdConfig -ErrorAction SilentlyContinue
-    $settings = $lines | Where-Object { $_ -match '^\s*(Port|PubkeyAuthentication|PasswordAuthentication|AllowUsers|AllowGroups|AuthorizedKeysFile)\b' }
-    if ($settings) { $settings | ForEach-Object { Write-Host ("sshd_config   : {0}" -f $_.Trim()) } } else { Write-Host 'sshd_config   : no relevant explicit settings (defaults apply)' }
+$sshdConfigFiles = @(
+    (Join-Path $env:ProgramData 'ssh\sshd_config')
+    (Join-Path $env:ProgramFiles 'OpenSSH\sshd_config')
+    (Join-Path $env:SystemRoot 'System32\OpenSSH\sshd_config')
+)
+foreach ($sshdConfig in $sshdConfigFiles) {
+    if (Test-Path -LiteralPath $sshdConfig) {
+        Write-Host ("sshd_config   : {0}" -f $sshdConfig)
+        $lines = Get-Content -LiteralPath $sshdConfig -ErrorAction SilentlyContinue
+        $settings = $lines | Where-Object { $_ -match '^\s*(Port|PubkeyAuthentication|PasswordAuthentication|AuthorizedKeysFile|AllowUsers|AllowGroups|StrictModes|Match|Group|HostKey)\b' -and $_ -notmatch '^\s*#' }
+        if ($settings) { $settings | ForEach-Object { Write-Host ("  {0}" -f $_.Trim()) } } else { Write-Host '  (no relevant explicit settings - defaults apply)' }
+    } else {
+        Write-Host ("sshd_config   : not found at {0}" -f $sshdConfig)
+    }
+}
+
+Write-Section 'SSH host key fingerprints'
+$keygen = Get-Command ssh-keygen.exe -ErrorAction SilentlyContinue
+$pubFiles = @()
+foreach ($dir in @((Join-Path $env:ProgramData 'ssh'), (Join-Path $env:ProgramFiles 'OpenSSH'), (Join-Path $env:SystemRoot 'System32\OpenSSH'))) {
+    if (Test-Path -LiteralPath $dir) {
+        $pubFiles += @(Get-ChildItem -LiteralPath $dir -Filter 'ssh_host_*_key.pub' -ErrorAction SilentlyContinue)
+    }
+}
+if (-not $pubFiles) { Write-Host 'No host public key files found.' }
+foreach ($f in $pubFiles) {
+    if ($keygen) {
+        & $keygen.Source -lf $f.FullName 2>&1 | ForEach-Object { Write-Host ("{0}: {1}" -f $f.FullName, $_) }
+    } else {
+        Write-Host ("{0} (ssh-keygen.exe not on PATH)" -f $f.FullName)
+    }
 }
 
 Write-Section 'Firewall rules for SSH / OpenVPN'
@@ -103,13 +131,39 @@ if ($hermes) {
     } catch {
         Write-Host ("Could not read Administrators group: {0}" -f $_.Exception.Message)
     }
-    $ak = Join-Path (Join-Path (Join-Path $env:SystemDrive 'Users') $HermesUser) '.ssh\authorized_keys'
+    $hermesHome = Join-Path (Join-Path $env:SystemDrive 'Users') $HermesUser
+    $sshDir = Join-Path $hermesHome '.ssh'
+    $ak = Join-Path $sshDir 'authorized_keys'
+    Write-Host ("home dir      : {0} exists={1}" -f $hermesHome, (Test-Path -LiteralPath $hermesHome))
+    Write-Host (".ssh dir      : {0} exists={1}" -f $sshDir, (Test-Path -LiteralPath $sshDir))
+    if (Test-Path -LiteralPath $sshDir) {
+        Get-ChildItem -LiteralPath $sshDir -Force -ErrorAction SilentlyContinue |
+            ForEach-Object { Write-Host ("  .ssh entry  : {0} ({1} bytes, owner {2})" -f $_.Name, $_.Length, $_.GetAccessControl().Owner) }
+    }
     if (Test-Path -LiteralPath $ak) {
-        $count = @(Get-Content -LiteralPath $ak -ErrorAction SilentlyContinue).Count
-        Write-Host ("{0} authorized_keys: {1} line(s) at {2}" -f $HermesUser, $count, $ak)
+        $keyLines = @(Get-Content -LiteralPath $ak -ErrorAction SilentlyContinue)
+        Write-Host ("{0} authorized_keys: {1} line(s) at {2}" -f $HermesUser, $keyLines.Count, $ak)
+        foreach ($kl in $keyLines) {
+            $kp = $kl.Trim() -split '\s+'
+            if ($kp.Count -ge 2) { Write-Host ("  key: {0} ... {1}" -f $kp[0], ($(if ($kp.Count -ge 3) { $kp[2..($kp.Count - 1)] -join ' ' } else { '' }))) }
+        }
+        try { Write-Host ("--- icacls {0}" -f $ak); & icacls.exe $ak 2>&1 | ForEach-Object { Write-Host ("  {0}" -f $_) } } catch { Write-Host ("could not run icacls: {0}" -f $_.Exception.Message) }
+        try { Write-Host ("--- icacls {0}" -f $sshDir); & icacls.exe $sshDir 2>&1 | ForEach-Object { Write-Host ("  {0}" -f $_) } } catch { Write-Host ("could not run icacls: {0}" -f $_.Exception.Message) }
     } else {
         Write-Host ("{0} authorized_keys: not found at {1}" -f $HermesUser, $ak)
     }
+}
+
+Write-Section 'OpenSSH operational log (last 12 events)'
+try {
+    $events = Get-WinEvent -LogName 'OpenSSH/Operational' -MaxEvents 12 -ErrorAction Stop
+    foreach ($ev in $events) {
+        $msg = ($ev.Message -replace '\s+', ' ').Trim()
+        if ($msg.Length -gt 300) { $msg = $msg.Substring(0, 300) + '...' }
+        Write-Host ("{0:yyyy-MM-dd HH:mm:ss} [{1}] {2}" -f $ev.TimeCreated, $ev.Id, $msg)
+    }
+} catch {
+    Write-Host ("No OpenSSH/Operational events readable: {0}" -f $_.Exception.Message)
 }
 
 Write-Section 'OpenVPN'

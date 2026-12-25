@@ -172,6 +172,18 @@ Get-Service sshd -ErrorAction SilentlyContinue
 
 After any fix, re-run the SSH bootstrap one-liner (it is idempotent).
 
+### Troubleshooting: SSH port open but key rejected ("Permission denied (publickey)")
+
+If the Hermes server reaches TCP 22 and offers the key, but sshd answers
+`Permission denied (publickey,password,keyboard-interactive)`, run the diagnostics script
+(elevated). It now collects: sshd.exe paths, every sshd_config it finds, the hermes profile,
+`.ssh` folder and `authorized_keys` with `icacls`, SSH host key fingerprints, and the last 12
+`OpenSSH/Operational` events. Paste the whole output back to Hermes.
+
+```powershell
+iwr -useb https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/windows/diagnostics.ps1 -OutFile "$env:TEMP\diagnostics.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\diagnostics.ps1"
+```
+
 ## Linux: SSH access for Hermes
 
 ```bash
