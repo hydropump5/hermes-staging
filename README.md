@@ -136,6 +136,11 @@ Get-Service sshd -ErrorAction SilentlyContinue
 - Capability `NotPresent` -> run `Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0`
   and paste what it prints. `RestartNeeded : True` means reboot; an error code such as
   `0x800f0954` means Windows cannot fetch the feature from Windows Update / Features on Demand.
+- Capability `InstallPending` -> the feature is staged and waiting for Windows to finish
+  servicing at a full boot. Use Start > Power > **Restart** (not Shut down, which Fast Startup
+  turns into a hybrid hibernate), then re-check. If it is still `InstallPending` after a
+  restart, run `Remove-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0`, restart,
+  then `Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0` again.
 - Capability `Installed` but `sshd.exe` = `False` -> the install is broken: remove and re-add
   "OpenSSH Server" in Settings > System > Optional features, or run
   `Remove-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0` then the
