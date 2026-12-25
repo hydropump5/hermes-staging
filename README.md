@@ -186,20 +186,28 @@ iwr -useb https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/windows/dia
 
 ### Temporary sshd debug logging (when the log only says "Connection closed ... [preauth]")
 
-**Step 1 - turn on DEBUG3 (elevated PowerShell).** It backs up the config it finds, appends or
-replaces `LogLevel DEBUG3`, restarts sshd and prints which config file and service path it used.
-Then tell Hermes to retry the connection.
+**Step 1 - turn on DEBUG3 (elevated PowerShell).** It restores the original from the `.bak.hermes`
+backup if present, backs it up again, inserts `LogLevel DEBUG3` *before* the first `Match` block
+(appending it at the end of the file puts it inside `Match Group administrators`, where it does
+not apply to `hermes` - that is why the first attempt produced no debug output), restarts sshd,
+and prints which config file it used. Then tell Hermes to retry the connection.
 
 ```powershell
-$svc = Get-CimInstance Win32_Service -Filter "Name='sshd'"; "service: $($svc.PathName)"
 $cfg = @("$env:ProgramData\ssh\sshd_config", "$env:ProgramFiles\OpenSSH\sshd_config") | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-"config : $cfg"
+if (Test-Path -LiteralPath "$cfg.bak.hermes") { Copy-Item -LiteralPath "$cfg.bak.hermes" -Destination $cfg -Force }
 Copy-Item -LiteralPath $cfg -Destination "$cfg.bak.hermes" -Force
 $lines = @(Get-Content -LiteralPath $cfg)
-if ($lines -match '^\s*LogLevel\b') { $lines = @($lines | ForEach-Object { if ($_ -match '^\s*LogLevel\b') { 'LogLevel DEBUG3' } else { $_ } }) } else { $lines += 'LogLevel DEBUG3' }
-Set-Content -LiteralPath $cfg -Value $lines -Encoding ASCII
+$out = New-Object System.Collections.Generic.List[string]
+$inserted = $false
+foreach ($line in $lines) {
+  if (-not $inserted -and $line -match '^\s*Match\b') { $out.Add('LogLevel DEBUG3'); $inserted = $true }
+  if ($line -notmatch '^\s*LogLevel\b') { $out.Add($line) }
+}
+if (-not $inserted) { $out.Add('LogLevel DEBUG3') }
+Set-Content -LiteralPath $cfg -Value $out -Encoding ASCII
 Restart-Service sshd
-"debug logging on"
+"debug logging on: $cfg"
+(Select-String -LiteralPath $cfg -Pattern '^\s*LogLevel|^\s*Match').Line
 ```
 
 **Step 2 - after Hermes retries, read the log and turn DEBUG3 back off.** Paste the log lines.
