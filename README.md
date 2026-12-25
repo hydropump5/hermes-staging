@@ -60,6 +60,7 @@ curl -fsSL https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/linux/boot
 | --- | --- | --- |
 | `windows/bootstrap-ssh-access.ps1` | Windows 10/11 | Install OpenSSH Server, create the `hermes` local user, install the Hermes public key, open TCP 22 to the Hermes server only |
 | `windows/install-openssh-from-msi.ps1` | Windows 10/11 | Fallback: install OpenSSH Server from Microsoft's Win32-OpenSSH MSI when the `OpenSSH.Server` optional feature is stuck in `InstallPending` |
+| `windows/fix-ssh-key-location.ps1` | Windows 10/11 | Fix key auth for a local account with no Windows profile yet (Win32-OpenSSH issue #2499): key under `C:\ProgramData\ssh\keys\<user>\authorized_keys` + global `AuthorizedKeysFile` |
 | `windows/install-openvpn-server.ps1` | Windows 10/11 | Install OpenVPN, build a CA + server/client certs, write server and client profiles, start the service, open UDP 1194 |
 | `windows/diagnostics.ps1` | Windows 10/11 | Read-only report: OS, adapters, sshd config/service, firewall rules, accounts, OpenVPN state |
 | `linux/bootstrap-ssh-access.sh` | Linux | Same SSH bootstrap for Linux (openssh-server, user, key, sshd drop-in, ufw/firewalld) |
@@ -247,6 +248,24 @@ $parts += @(Get-WinEvent -LogName OpenSSH/Operational -MaxEvents 120 -ErrorActio
 $body = ($parts -join "`n")
 Invoke-RestMethod -Uri "http://192.168.0.225:8790/upload" -Method Post -Body ([Text.Encoding]::UTF8.GetBytes($body)) -ContentType "text/plain; charset=utf-8" -TimeoutSec 30
 "sent to Hermes: $($body.Length) chars"
+```
+
+### Fix: key file exists but sshd rejects the key for a brand-new account (Win32-OpenSSH issue #2499)
+
+If the OpenSSH log shows `Failed publickey for hermes ... ssh2: ED25519 SHA256:bNiq...` and the
+authorized_keys file + ACLs look correct, the cause can be that the local account has never
+logged in, so it has no Windows profile (no ProfileList entry / NTUSER.DAT). Win32-OpenSSH 10.x
+then never reads the pre-staged `C:\Users\hermes\.ssh\authorized_keys`; DEBUG3 shows no
+"trying public key file" line at all. Tracked as PowerShell/Win32-OpenSSH issue #2499.
+
+Run this script (elevated) to apply the issue's workaround: it puts the key in
+`C:\ProgramData\ssh\keys\hermes\authorized_keys` with locked-down ACLs, restores sshd_config
+from the `.bak.hermes` backup (removing the temporary DEBUG3) and sets the global line
+`AuthorizedKeysFile __PROGRAMDATA__/ssh/keys/%u/authorized_keys .ssh/authorized_keys`, then
+restarts sshd. Then tell Hermes.
+
+```powershell
+iwr -useb https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/windows/fix-ssh-key-location.ps1 -OutFile "$env:TEMP\fix-ssh-key-location.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\fix-ssh-key-location.ps1"
 ```
 
 ## Linux: SSH access for Hermes
