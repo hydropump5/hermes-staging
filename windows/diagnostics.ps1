@@ -61,6 +61,16 @@ $cap = Get-WindowsCapability -Online -Name 'OpenSSH.Server*' -ErrorAction Silent
 if ($cap) { Write-Host ("Capability    : {0} = {1}" -f $cap.Name, $cap.State) } else { Write-Host 'Capability    : not found (or not readable without elevation)' }
 $sshd = Get-Service -Name sshd -ErrorAction SilentlyContinue
 if ($sshd) { Write-Host ("sshd service  : {0}, StartType {1}" -f $sshd.Status, $sshd.StartType) } else { Write-Host 'sshd service  : not installed' }
+Get-Service -Name 'ssh*' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("service       : {0} = {1} ({2})" -f $_.Name, $_.Status, $_.StartType) }
+$sshdExe = Join-Path $env:SystemRoot 'System32\OpenSSH\sshd.exe'
+Write-Host ("sshd.exe      : {0} ({1})" -f (Test-Path -LiteralPath $sshdExe), $sshdExe)
+if (Test-Path -LiteralPath (Join-Path $env:SystemRoot 'System32\OpenSSH')) {
+    Get-ChildItem -LiteralPath (Join-Path $env:SystemRoot 'System32\OpenSSH') -ErrorAction SilentlyContinue |
+        ForEach-Object { Write-Host ("  OpenSSH dir : {0} ({1} bytes)" -f $_.Name, $_.Length) }
+}
+$rebootPending = (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') -or
+                 (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired')
+Write-Host ("reboot pending: {0}" -f $rebootPending)
 
 $sshdConfig = Join-Path $env:ProgramData 'ssh\sshd_config'
 if (Test-Path -LiteralPath $sshdConfig) {
