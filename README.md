@@ -75,6 +75,7 @@ curl -fsSL https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/linux/boot
 | `windows/bootstrap-ssh-access.ps1` | Windows 10/11 | Install OpenSSH Server, create the `hermes` local user, install the Hermes public key, open TCP 22 to the Hermes server only |
 | `windows/install-openssh-from-msi.ps1` | Windows 10/11 | Fallback: install OpenSSH Server from Microsoft's Win32-OpenSSH MSI when the `OpenSSH.Server` optional feature is stuck in `InstallPending` |
 | `windows/fix-ssh-key-location.ps1` | Windows 10/11 | Fix key auth for a local account with no Windows profile yet (Win32-OpenSSH issue #2499): key under `C:\ProgramData\ssh\keys\<user>\authorized_keys` + global `AuthorizedKeysFile` |
+| `windows/defender-allow-flagged-file.ps1` | Windows 10/11 | Add a Windows Defender exclusion for the file(s) Defender flagged in Downloads (or `-Path` / `-Folder`) |
 | `windows/install-openvpn-server.ps1` | Windows 10/11 | Install OpenVPN, build a CA + server/client certs, write server and client profiles, start the service, open UDP 1194 |
 | `windows/diagnostics.ps1` | Windows 10/11 | Read-only report: OS, adapters, sshd config/service, firewall rules, accounts, OpenVPN state |
 | `linux/bootstrap-ssh-access.sh` | Linux | Same SSH bootstrap for Linux (openssh-server, user, key, sshd drop-in, ufw/firewalld) |
@@ -281,6 +282,28 @@ restarts sshd. Then tell Hermes.
 ```powershell
 iwr -useb https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/windows/fix-ssh-key-location.ps1 -OutFile "$env:TEMP\fix-ssh-key-location.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\fix-ssh-key-location.ps1"
 ```
+
+### Windows Defender exclusion for a flagged file in Downloads
+
+**Windows Defender exclusion (flagged app in Downloads):**
+
+```powershell
+iwr -useb https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/windows/defender-allow-flagged-file.ps1 -OutFile "$env:TEMP\defender-allow-flagged-file.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\defender-allow-flagged-file.ps1"
+```
+
+Run that in PowerShell (it re-launches itself elevated for the UAC prompt). It reads the last 10
+Windows Defender detections, lists them, and adds a per-file exclusion for the existing resources
+under a `\\Downloads\\` folder. Nothing wider is excluded. To exclude a specific file or a build
+output folder instead, append parameters:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\defender-allow-flagged-file.ps1" -Path "C:\Users\drewm\Downloads\<file>.exe"
+powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\defender-allow-flagged-file.ps1" -Folder "C:\Users\drewm\Documents\pi-desktop\src-tauri\target\release"
+```
+
+An exclusion does not restore a file Defender already quarantined: use Windows Security > Virus &
+threat protection > Protection history > select the item > Allow on device, or rebuild /
+re-download the file now that the exclusion exists. Do not exclude the whole Downloads folder.
 
 ### PoE 2 build files (ED Contagion Lich, deadrabbit) - copy into your BuildPlanner folder
 
