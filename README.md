@@ -18,34 +18,40 @@ Update this note and the `.251` examples below if the IP ever changes.
 
 Paste one line at a time into an elevated PowerShell window on the Windows PC.
 
+Downloads use the jsDelivr mirror (`cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/...`)
+because `raw.githubusercontent.com` can keep serving the previous version of a just-pushed
+file for several minutes (adding `?v=2` to a raw URL does not bypass that). If a fresh fix
+seems to be missing, wait a minute and re-run the one-liner, or confirm the file content
+first, e.g. `Select-String -Path "$env:TEMP\bootstrap-ssh-access.ps1" -Pattern "Hermes SSH account"`.
+
 **Diagnostics (read-only - run this when SSH or OpenVPN misbehaves, then paste the output):**
 
 ```powershell
-iwr -useb https://raw.githubusercontent.com/hydropump5/hermes-staging/main/windows/diagnostics.ps1 -OutFile "$env:TEMP\diagnostics.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\diagnostics.ps1"
+iwr -useb https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/windows/diagnostics.ps1 -OutFile "$env:TEMP\diagnostics.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\diagnostics.ps1"
 ```
 
 **SSH access for Hermes:**
 
 ```powershell
-iwr -useb https://raw.githubusercontent.com/hydropump5/hermes-staging/main/windows/bootstrap-ssh-access.ps1 -OutFile "$env:TEMP\bootstrap-ssh-access.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\bootstrap-ssh-access.ps1"
+iwr -useb https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/windows/bootstrap-ssh-access.ps1 -OutFile "$env:TEMP\bootstrap-ssh-access.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\bootstrap-ssh-access.ps1"
 ```
 
 **OpenSSH Server fallback (only if the SSH script fails with "sshd service is not present"):**
 
 ```powershell
-iwr -useb https://raw.githubusercontent.com/hydropump5/hermes-staging/main/windows/install-openssh-from-msi.ps1 -OutFile "$env:TEMP\install-openssh-from-msi.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\install-openssh-from-msi.ps1"
+iwr -useb https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/windows/install-openssh-from-msi.ps1 -OutFile "$env:TEMP\install-openssh-from-msi.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\install-openssh-from-msi.ps1"
 ```
 
 **OpenVPN server:**
 
 ```powershell
-iwr -useb https://raw.githubusercontent.com/hydropump5/hermes-staging/main/windows/install-openvpn-server.ps1 -OutFile "$env:TEMP\install-openvpn-server.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\install-openvpn-server.ps1"
+iwr -useb https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/windows/install-openvpn-server.ps1 -OutFile "$env:TEMP\install-openvpn-server.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\install-openvpn-server.ps1"
 ```
 
 **Linux hosts (as root):**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/hydropump5/hermes-staging/main/linux/bootstrap-ssh-access.sh | sudo bash
+curl -fsSL https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/linux/bootstrap-ssh-access.sh | sudo bash
 ```
 
 ## Contents
@@ -65,7 +71,7 @@ Open an elevated PowerShell window (Run as Administrator). The scripts also re-l
 themselves elevated if started from a normal window.
 
 ```powershell
-iwr -useb https://raw.githubusercontent.com/hydropump5/hermes-staging/main/windows/bootstrap-ssh-access.ps1 -OutFile "$env:TEMP\bootstrap-ssh-access.ps1"
+iwr -useb https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/windows/bootstrap-ssh-access.ps1 -OutFile "$env:TEMP\bootstrap-ssh-access.ps1"
 powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\bootstrap-ssh-access.ps1"
 ```
 
@@ -100,7 +106,7 @@ Keep password login enabled until that succeeds.
 ## Windows: OpenVPN server
 
 ```powershell
-iwr -useb https://raw.githubusercontent.com/hydropump5/hermes-staging/main/windows/install-openvpn-server.ps1 -OutFile "$env:TEMP\install-openvpn-server.ps1"
+iwr -useb https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/windows/install-openvpn-server.ps1 -OutFile "$env:TEMP\install-openvpn-server.ps1"
 powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\install-openvpn-server.ps1"
 ```
 
@@ -122,7 +128,7 @@ Still manual by design:
 ## Windows: diagnostics
 
 ```powershell
-iwr -useb https://raw.githubusercontent.com/hydropump5/hermes-staging/main/windows/diagnostics.ps1 -OutFile "$env:TEMP\diagnostics.ps1"
+iwr -useb https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/windows/diagnostics.ps1 -OutFile "$env:TEMP\diagnostics.ps1"
 powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\diagnostics.ps1"
 ```
 
@@ -150,7 +156,7 @@ Get-Service sshd -ErrorAction SilentlyContinue
   the optional-feature pipeline.
 - Still stuck? Use the Win32-OpenSSH MSI fallback, then re-run the SSH bootstrap one-liner:
   ```powershell
-  iwr -useb https://raw.githubusercontent.com/hydropump5/hermes-staging/main/windows/install-openssh-from-msi.ps1 -OutFile "$env:TEMP\install-openssh-from-msi.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\install-openssh-from-msi.ps1"
+  iwr -useb https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/windows/install-openssh-from-msi.ps1 -OutFile "$env:TEMP\install-openssh-from-msi.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\install-openssh-from-msi.ps1"
   ```
   It downloads the latest `OpenSSH-Win64-v*.msi` from PowerShell/Win32-OpenSSH, installs it
   silently, registers the `sshd` service if the MSI does not, and starts it. Remove the stuck
@@ -169,13 +175,13 @@ After any fix, re-run the SSH bootstrap one-liner (it is idempotent).
 ## Linux: SSH access for Hermes
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/hydropump5/hermes-staging/main/linux/bootstrap-ssh-access.sh | sudo bash
+curl -fsSL https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/linux/bootstrap-ssh-access.sh | sudo bash
 ```
 
 Options go after `-s --`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/hydropump5/hermes-staging/main/linux/bootstrap-ssh-access.sh | sudo bash -s -- --user hermes --allow 192.168.0.225
+curl -fsSL https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/linux/bootstrap-ssh-access.sh | sudo bash -s -- --user hermes --allow 192.168.0.225
 ```
 
 It installs `openssh-server` if missing, creates the user with no usable password (key-only),
