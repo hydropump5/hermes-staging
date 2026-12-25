@@ -184,6 +184,34 @@ If the Hermes server reaches TCP 22 and offers the key, but sshd answers
 iwr -useb https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/windows/diagnostics.ps1 -OutFile "$env:TEMP\diagnostics.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\diagnostics.ps1"
 ```
 
+### Temporary sshd debug logging (when the log only says "Connection closed ... [preauth]")
+
+**Step 1 - turn on DEBUG3 (elevated PowerShell).** It backs up the config it finds, appends or
+replaces `LogLevel DEBUG3`, restarts sshd and prints which config file and service path it used.
+Then tell Hermes to retry the connection.
+
+```powershell
+$svc = Get-CimInstance Win32_Service -Filter "Name='sshd'"; "service: $($svc.PathName)"
+$cfg = @("$env:ProgramData\ssh\sshd_config", "$env:ProgramFiles\OpenSSH\sshd_config") | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+"config : $cfg"
+Copy-Item -LiteralPath $cfg -Destination "$cfg.bak.hermes" -Force
+$lines = @(Get-Content -LiteralPath $cfg)
+if ($lines -match '^\s*LogLevel\b') { $lines = @($lines | ForEach-Object { if ($_ -match '^\s*LogLevel\b') { 'LogLevel DEBUG3' } else { $_ } }) } else { $lines += 'LogLevel DEBUG3' }
+Set-Content -LiteralPath $cfg -Value $lines -Encoding ASCII
+Restart-Service sshd
+"debug logging on"
+```
+
+**Step 2 - after Hermes retries, read the log and turn DEBUG3 back off.** Paste the log lines.
+
+```powershell
+Get-WinEvent -LogName OpenSSH/Operational -MaxEvents 40 | Where-Object { $_.TimeCreated -gt (Get-Date).AddMinutes(-15) } | Format-List TimeCreated, Id, Message
+$cfg = @("$env:ProgramData\ssh\sshd_config", "$env:ProgramFiles\OpenSSH\sshd_config") | Where-Object { Test-Path -LiteralPath ($_ + '.bak.hermes') } | Select-Object -First 1
+Copy-Item -LiteralPath "$cfg.bak.hermes" -Destination $cfg -Force
+Restart-Service sshd
+"debug logging off"
+```
+
 ## Linux: SSH access for Hermes
 
 ```bash
