@@ -212,6 +212,35 @@ Restart-Service sshd
 "debug logging off"
 ```
 
+### Send the debug report to Hermes without copy/paste
+
+If you cannot copy text from the PC to the chat device, POST the report to the temporary
+listener Hermes runs on the server (`http://192.168.0.225:8790/upload`). It only exists while
+Hermes has it running for this troubleshooting session. Run in elevated PowerShell, then tell
+Hermes it was sent:
+
+```powershell
+$parts = @()
+$parts += "== service: " + (Get-CimInstance Win32_Service -Filter "Name='sshd'").PathName
+foreach ($cfg in @("$env:ProgramData\ssh\sshd_config", "$env:ProgramFiles\OpenSSH\sshd_config", "$env:SystemRoot\System32\OpenSSH\sshd_config")) {
+  if (Test-Path -LiteralPath $cfg) {
+    $parts += "== config: $cfg"
+    $parts += @(Get-Content -LiteralPath $cfg -ErrorAction SilentlyContinue | Where-Object { $_ -match '^\s*(Port|PubkeyAuthentication|PasswordAuthentication|AuthorizedKeysFile|AllowUsers|AllowGroups|StrictModes|Match|Group|LogLevel)\b' -and $_ -notmatch '^\s*#' } | ForEach-Object { "  " + $_.Trim() })
+  }
+}
+$parts += "== host keys:"
+$parts += @(Get-ChildItem -LiteralPath "$env:ProgramFiles\OpenSSH", "$env:ProgramData\ssh" -Filter 'ssh_host_*_key.pub' -ErrorAction SilentlyContinue | ForEach-Object { & ssh-keygen.exe -lf $_.FullName 2>&1 })
+$parts += "== icacls authorized_keys:"
+$parts += @(icacls.exe "C:\Users\hermes\.ssh\authorized_keys" 2>&1 | Out-String -Width 300)
+$parts += "== icacls .ssh dir:"
+$parts += @(icacls.exe "C:\Users\hermes\.ssh" 2>&1 | Out-String -Width 300)
+$parts += "== events:"
+$parts += @(Get-WinEvent -LogName OpenSSH/Operational -MaxEvents 120 -ErrorAction SilentlyContinue | Where-Object { $_.TimeCreated -gt (Get-Date).AddMinutes(-20) } | ForEach-Object { "{0:yyyy-MM-dd HH:mm:ss} [{1}] {2}" -f $_.TimeCreated, $_.Id, ($_.Message -replace '\s+', ' ') })
+$body = ($parts -join "`n")
+Invoke-RestMethod -Uri "http://192.168.0.225:8790/upload" -Method Post -Body ([Text.Encoding]::UTF8.GetBytes($body)) -ContentType "text/plain; charset=utf-8" -TimeoutSec 30
+"sent to Hermes: $($body.Length) chars"
+```
+
 ## Linux: SSH access for Hermes
 
 ```bash
