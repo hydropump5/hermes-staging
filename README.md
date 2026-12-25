@@ -282,6 +282,26 @@ restarts sshd. Then tell Hermes.
 iwr -useb https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/windows/fix-ssh-key-location.ps1 -OutFile "$env:TEMP\fix-ssh-key-location.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\fix-ssh-key-location.ps1"
 ```
 
+### PoE 2 build files (ED Contagion Lich, deadrabbit) - copy into your BuildPlanner folder
+
+The four in-game Build Planner files for the guide (ACT 1, ACT 2, ACT 3, ACT 4 - Endgame) were
+exported from the Mobalytics build page and are staged on DREW-DESKTOP at
+`C:\Users\hermes.DREW-DESKTOP\poe2-build-files\`. The `hermes` account cannot write into
+`C:\Users\drewm\Documents`, so run this block once as Drew (normal PowerShell, no admin needed) to
+copy them where the game reads them:
+
+```powershell
+$src = 'C:\Users\hermes.DREW-DESKTOP\poe2-build-files'
+$dst = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'My Games\Path of Exile 2\BuildPlanner'
+New-Item -ItemType Directory -Force -Path $dst | Out-Null
+Copy-Item -Path (Join-Path $src '*.build') -Destination $dst -Force
+Get-ChildItem -LiteralPath $dst -Filter '*.build' | Select-Object Name, Length, LastWriteTime
+"Installed to: $dst"
+```
+
+Then open the in-game Build Planner - the four variants appear there (ACT 4 - Endgame is the
+mapping/endgame tree, ACT 2 is the one active in the guide link you sent).
+
 ## Linux: SSH access for Hermes
 
 ```bash
