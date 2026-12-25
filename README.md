@@ -7,6 +7,13 @@ Public repository so the download-and-run one-liners work without a token.
 **It contains no secrets** - only scripts and Hermes' SSH *public* key. Never commit private
 keys, generated `.ovpn` client profiles, passwords or tokens.
 
+## Target machine
+
+The Windows PC these scripts were first written for is **DREW-DESKTOP**, NIC MAC
+`10:ff:e0:bc:53:e9`, reserved in OPNsense at **`192.168.0.251`** (static range
+`192.168.0.149`-`192.168.0.254`, outside the DHCP pool that ends at `.148`).
+Update this note and the `.251` examples below if the IP ever changes.
+
 ## Contents
 
 | Path | Platform | Purpose |
@@ -50,7 +57,7 @@ Parameters:
 Verify from the Hermes server after it runs:
 
 ```bash
-ssh -i ~/.ssh/hermes-remote-windows hermes@192.168.0.140 hostname
+ssh -i ~/.ssh/hermes-remote-windows hermes@192.168.0.251 hostname
 ```
 
 Keep password login enabled until that succeeds.
@@ -71,7 +78,7 @@ UDP 1194 in Windows Firewall. The client profile lands at
 
 Still manual by design:
 
-- OPNsense port forward: `WAN UDP 1194 -> this PC's LAN IP UDP 1194`.
+- OPNsense port forward: `WAN UDP 1194 -> 192.168.0.251 UDP 1194`.
 - For outside use, edit the `remote` line in the client profile to your public IP or DDNS name.
 - The VPN gives clients access to this PC (`10.8.0.1`). Whole-LAN access from VPN clients also
   needs `-EnableIpForwarding` plus a static route for `10.8.0.0/24` on the router; running the
