@@ -102,21 +102,25 @@ try {
 
     # ---- 1. OpenSSH Server feature -----------------------------------------
     Write-Step 'OpenSSH Server feature'
-    $capability = Get-WindowsCapability -Online -Name 'OpenSSH.Server*' | Select-Object -First 1
-    if (-not $capability) { throw 'OpenSSH.Server capability was not found on this Windows image.' }
-    $restartNeeded = $false
-    if ($capability.State -ne 'Installed') {
-        Write-Note ("Installing {0} (current state: {1}) - this can take a minute..." -f $capability.Name, $capability.State)
-        $addResult = Add-WindowsCapability -Online -Name $capability.Name
-        $restartNeeded = [bool]$addResult.RestartNeeded
-        if ($restartNeeded) { Write-Warn 'Windows reports a restart is required to finish installing OpenSSH Server. Reboot, then re-run this script.' }
-        $capability = Get-WindowsCapability -Online -Name 'OpenSSH.Server*' | Select-Object -First 1
-        Write-Note ("Capability state is now: {0}" -f $capability.State)
-    } else {
-        Write-Note ("Already installed ({0})." -f $capability.Name)
-    }
-
     $sshd = Get-Service -Name sshd -ErrorAction SilentlyContinue
+    $capability = $null
+    $restartNeeded = $false
+    if ($sshd) {
+        Write-Note ("sshd service already present ({0}); skipping the capability install." -f $sshd.Status)
+    } else {
+        $capability = Get-WindowsCapability -Online -Name 'OpenSSH.Server*' | Select-Object -First 1
+        if (-not $capability) { throw 'OpenSSH.Server capability was not found on this Windows image.' }
+        if ($capability.State -ne 'Installed') {
+            Write-Note ("Installing {0} (current state: {1}) - this can take a minute..." -f $capability.Name, $capability.State)
+            $addResult = Add-WindowsCapability -Online -Name $capability.Name
+            $restartNeeded = [bool]$addResult.RestartNeeded
+            if ($restartNeeded) { Write-Warn 'Windows reports a restart is required to finish installing OpenSSH Server. Reboot, then re-run this script.' }
+            $capability = Get-WindowsCapability -Online -Name 'OpenSSH.Server*' | Select-Object -First 1
+            Write-Note ("Capability state is now: {0}" -f $capability.State)
+        } else {
+            Write-Note ("Already installed ({0})." -f $capability.Name)
+        }
+    }
     if (-not $sshd) {
         # The service can take a few seconds to appear after the capability install.
         for ($i = 0; $i -lt 10 -and -not $sshd; $i++) {
@@ -130,8 +134,10 @@ try {
         $rebootPending = $false
         if (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') { $rebootPending = $true }
         if (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired') { $rebootPending = $true }
+        $capState = 'n/a'
+        if ($capability) { $capState = $capability.State }
         $detail = @(
-            ("capability state: {0}" -f $capability.State)
+            ("capability state: {0}" -f $capState)
             ("sshd.exe present at {0}: {1}" -f $sshdExe, $exeExists)
             ("reboot pending: {0}" -f $rebootPending)
             ("restart flagged by installer: {0}" -f $restartNeeded)
@@ -193,7 +199,7 @@ try {
         $secure.MakeReadOnly()
         $plain = $null
         New-LocalUser -Name $HermesUser -Password $secure -FullName 'Hermes SSH' `
-            -Description 'Dedicated SSH account for Hermes (key-only login)' `
+            -Description 'Hermes SSH account (key-only login)' `
             -AccountNeverExpires -PasswordNeverExpires | Out-Null
         Write-Ok 'Created with a random password that was discarded immediately. Key login only.'
     } else {
