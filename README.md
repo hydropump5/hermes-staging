@@ -1,0 +1,112 @@
+# hermes-staging
+
+Staging repo for scripts Hermes hands Drew to download and run on his other machines.
+Goal: bootstrap remote access and diagnostics with one copy-paste instead of manual setup.
+
+Public repository so the download-and-run one-liners work without a token.
+**It contains no secrets** - only scripts and Hermes' SSH *public* key. Never commit private
+keys, generated `.ovpn` client profiles, passwords or tokens.
+
+## Contents
+
+| Path | Platform | Purpose |
+| --- | --- | --- |
+| `windows/bootstrap-ssh-access.ps1` | Windows 10/11 | Install OpenSSH Server, create the `hermes` local user, install the Hermes public key, open TCP 22 to the Hermes server only |
+| `windows/install-openvpn-server.ps1` | Windows 10/11 | Install OpenVPN, build a CA + server/client certs, write server and client profiles, start the service, open UDP 1194 |
+| `windows/diagnostics.ps1` | Windows 10/11 | Read-only report: OS, adapters, sshd config/service, firewall rules, accounts, OpenVPN state |
+| `linux/bootstrap-ssh-access.sh` | Linux | Same SSH bootstrap for Linux (openssh-server, user, key, sshd drop-in, ufw/firewalld) |
+| `keys/hermes-remote.pub` | - | Hermes' public key (the same key the scripts embed) |
+
+## Windows: SSH access for Hermes (recommended first)
+
+Open an elevated PowerShell window (Run as Administrator). The scripts also re-launch
+themselves elevated if started from a normal window.
+
+```powershell
+iwr -useb https://raw.githubusercontent.com/hydropump5/hermes-staging/main/windows/bootstrap-ssh-access.ps1 -OutFile "$env:TEMP\bootstrap-ssh-access.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\bootstrap-ssh-access.ps1"
+```
+
+What it does (idempotent - safe to re-run):
+
+1. Installs the `OpenSSH.Server` capability if missing, sets `sshd` to Automatic and starts it.
+2. Checks `sshd_config`: re-enables `PubkeyAuthentication` if it was set to `no` (with backup) and
+   warns if an `AllowUsers` line would block the account. Leaves `PasswordAuthentication` as is.
+3. Creates a non-administrator local user `hermes` with a random password that is discarded
+   immediately, so login is key-only.
+4. Adds the Hermes public key to `C:\Users\hermes\.ssh\authorized_keys` and restricts ACLs to
+   SYSTEM, Administrators and `hermes`.
+5. Sets the `OpenSSH-Server-In-TCP` firewall rule to allow TCP 22 from `192.168.0.225` only.
+
+Parameters:
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `-HermesUser` | `hermes` | local account to create |
+| `-AllowFrom` | `192.168.0.225` | one or more source addresses/subnets allowed to reach TCP 22 |
+| `-AllowAllSources` | off | allow TCP 22 from anywhere |
+| `-PublicKey` / `-PublicKeyPath` | built-in Hermes key | key to authorize |
+
+Verify from the Hermes server after it runs:
+
+```bash
+ssh -i ~/.ssh/hermes-remote-windows hermes@192.168.0.140 hostname
+```
+
+Keep password login enabled until that succeeds.
+
+## Windows: OpenVPN server
+
+```powershell
+iwr -useb https://raw.githubusercontent.com/hydropump5/hermes-staging/main/windows/install-openvpn-server.ps1 -OutFile "$env:TEMP\install-openvpn-server.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\install-openvpn-server.ps1"
+```
+
+Installs OpenVPN (winget `OpenVPNTechnologies.OpenVPN`) if needed, generates a CA plus server and
+`drew` client certificates with OpenVPN's bundled `openssl.exe`, writes an inline-certificate
+server profile to `C:\ProgramData\hermes-openvpn\server\server.ovpn`, copies it to
+`C:\Program Files\OpenVPN\config-auto\hermes-server.ovpn`, starts the OpenVPN service and opens
+UDP 1194 in Windows Firewall. The client profile lands at
+`C:\ProgramData\hermes-openvpn\clients\drew.ovpn` and contains a private key - keep it private.
+
+Still manual by design:
+
+- OPNsense port forward: `WAN UDP 1194 -> this PC's LAN IP UDP 1194`.
+- For outside use, edit the `remote` line in the client profile to your public IP or DDNS name.
+- The VPN gives clients access to this PC (`10.8.0.1`). Whole-LAN access from VPN clients also
+  needs `-EnableIpForwarding` plus a static route for `10.8.0.0/24` on the router; running the
+  VPN on OPNsense is simpler for that.
+
+## Windows: diagnostics
+
+```powershell
+iwr -useb https://raw.githubusercontent.com/hydropump5/hermes-staging/main/windows/diagnostics.ps1 -OutFile "$env:TEMP\diagnostics.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\diagnostics.ps1"
+```
+
+Read-only. Paste the output if SSH or OpenVPN misbehaves.
+
+## Linux: SSH access for Hermes
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/hydropump5/hermes-staging/main/linux/bootstrap-ssh-access.sh | sudo bash
+```
+
+Options go after `-s --`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/hydropump5/hermes-staging/main/linux/bootstrap-ssh-access.sh | sudo bash -s -- --user hermes --allow 192.168.0.225
+```
+
+It installs `openssh-server` if missing, creates the user with no usable password (key-only),
+installs the key in `~/.ssh/authorized_keys`, writes `/etc/ssh/sshd_config.d/99-hermes.conf`,
+validates with `sshd -t`, reloads sshd, and opens TCP 22 for the allowed source addresses when
+ufw or firewalld is active.
+
+## Conventions for future scripts
+
+- One self-contained, idempotent file per task; header comment block saying what it does and does not do.
+- `windows/` for PowerShell (comment-based help + `#Requires -Version 5.1`), `linux/` for POSIX/bash.
+- No secrets in the repo. Public keys are fine; private keys, client VPN profiles, passwords and tokens never go here.
+- After adding a script, run `pwsh -NoProfile -File scripts/check.ps1` on a machine that has PowerShell,
+  or on the Hermes server, before telling Drew to run it.
