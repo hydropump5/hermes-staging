@@ -30,6 +30,12 @@ iwr -useb https://raw.githubusercontent.com/hydropump5/hermes-staging/main/windo
 iwr -useb https://raw.githubusercontent.com/hydropump5/hermes-staging/main/windows/bootstrap-ssh-access.ps1 -OutFile "$env:TEMP\bootstrap-ssh-access.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\bootstrap-ssh-access.ps1"
 ```
 
+**OpenSSH Server fallback (only if the SSH script fails with "sshd service is not present"):**
+
+```powershell
+iwr -useb https://raw.githubusercontent.com/hydropump5/hermes-staging/main/windows/install-openssh-from-msi.ps1 -OutFile "$env:TEMP\install-openssh-from-msi.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\install-openssh-from-msi.ps1"
+```
+
 **OpenVPN server:**
 
 ```powershell
@@ -47,6 +53,7 @@ curl -fsSL https://raw.githubusercontent.com/hydropump5/hermes-staging/main/linu
 | Path | Platform | Purpose |
 | --- | --- | --- |
 | `windows/bootstrap-ssh-access.ps1` | Windows 10/11 | Install OpenSSH Server, create the `hermes` local user, install the Hermes public key, open TCP 22 to the Hermes server only |
+| `windows/install-openssh-from-msi.ps1` | Windows 10/11 | Fallback: install OpenSSH Server from Microsoft's Win32-OpenSSH MSI when the `OpenSSH.Server` optional feature is stuck in `InstallPending` |
 | `windows/install-openvpn-server.ps1` | Windows 10/11 | Install OpenVPN, build a CA + server/client certs, write server and client profiles, start the service, open UDP 1194 |
 | `windows/diagnostics.ps1` | Windows 10/11 | Read-only report: OS, adapters, sshd config/service, firewall rules, accounts, OpenVPN state |
 | `linux/bootstrap-ssh-access.sh` | Linux | Same SSH bootstrap for Linux (openssh-server, user, key, sshd drop-in, ufw/firewalld) |
@@ -138,9 +145,17 @@ Get-Service sshd -ErrorAction SilentlyContinue
   `0x800f0954` means Windows cannot fetch the feature from Windows Update / Features on Demand.
 - Capability `InstallPending` -> the feature is staged and waiting for Windows to finish
   servicing at a full boot. Use Start > Power > **Restart** (not Shut down, which Fast Startup
-  turns into a hybrid hibernate), then re-check. If it is still `InstallPending` after a
-  restart, run `Remove-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0`, restart,
-  then `Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0` again.
+  turns into a hybrid hibernate), then re-check. If it stays `InstallPending` after a
+  restart, install the standalone Microsoft MSI instead (next block) - it does not depend on
+  the optional-feature pipeline.
+- Still stuck? Use the Win32-OpenSSH MSI fallback, then re-run the SSH bootstrap one-liner:
+  ```powershell
+  iwr -useb https://raw.githubusercontent.com/hydropump5/hermes-staging/main/windows/install-openssh-from-msi.ps1 -OutFile "$env:TEMP\install-openssh-from-msi.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\install-openssh-from-msi.ps1"
+  ```
+  It downloads the latest `OpenSSH-Win64-v*.msi` from PowerShell/Win32-OpenSSH, installs it
+  silently, registers the `sshd` service if the MSI does not, and starts it. Remove the stuck
+  capability later with `Remove-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0`
+  when convenient.
 - Capability `Installed` but `sshd.exe` = `False` -> the install is broken: remove and re-add
   "OpenSSH Server" in Settings > System > Optional features, or run
   `Remove-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0` then the
