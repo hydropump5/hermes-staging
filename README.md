@@ -14,6 +14,20 @@ The Windows PC these scripts were first written for is **DREW-DESKTOP**, NIC MAC
 `192.168.0.149`-`192.168.0.254`, outside the DHCP pool that ends at `.148`).
 Update this note and the `.251` examples below if the IP ever changes.
 
+**Status (verified 2026-12-25):** SSH key login works from the Hermes server (`hermes@192.168.0.251`,
+SSH config alias `basement-pc`; host key `SHA256:KOH3b3ArZz/tVvJMQJZuA8HlMSvVSh+3x0pIaXluXZY`).
+
+- sshd is the Win32-OpenSSH 10.4 MSI build at `C:\Program Files\OpenSSH\sshd.exe` (the optional
+  `OpenSSH.Server` feature stayed `InstallPending`, so it is not used).
+- Keys are read from `C:\ProgramData\ssh\keys\hermes\authorized_keys` via the global
+  `AuthorizedKeysFile __PROGRAMDATA__/ssh/keys/%u/authorized_keys .ssh/authorized_keys` line,
+  because Win32-OpenSSH 10.x ignores a pre-staged `C:\Users\hermes\.ssh\authorized_keys` for an
+  account with no Windows profile (issue #2499; see fix section below).
+- After the first SSH login the profile is `C:\Users\hermes.DREW-DESKTOP` (the old pre-staged
+  `C:\Users\hermes\.ssh` folder is now unused but harmless).
+- OpenVPN server is installed and running; the OPNsense port forward
+  `WAN UDP 1194 -> 192.168.0.251 UDP 1194` is still to be added for outside access.
+
 ## Copy-paste quick runs
 
 Paste one line at a time into an elevated PowerShell window on the Windows PC.
