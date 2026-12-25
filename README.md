@@ -121,6 +121,31 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\diagnostics.ps1"
 
 Read-only. Paste the output if SSH or OpenVPN misbehaves.
 
+### Troubleshooting: the SSH script stops at "sshd service is not present"
+
+Windows can report the OpenSSH Server capability as installed while `sshd.exe` or the `sshd`
+service never appears (pending or broken feature install). Check these three facts in an
+elevated PowerShell window:
+
+```powershell
+Get-WindowsCapability -Online -Name 'OpenSSH.Server*' | Select-Object Name, State
+Test-Path "$env:WINDIR\System32\OpenSSH\sshd.exe"
+Get-Service sshd -ErrorAction SilentlyContinue
+```
+
+- Capability `NotPresent` -> run `Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0`
+  and paste what it prints. `RestartNeeded : True` means reboot; an error code such as
+  `0x800f0954` means Windows cannot fetch the feature from Windows Update / Features on Demand.
+- Capability `Installed` but `sshd.exe` = `False` -> the install is broken: remove and re-add
+  "OpenSSH Server" in Settings > System > Optional features, or run
+  `Remove-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0` then the
+  `Add-WindowsCapability` line again.
+- `sshd.exe` = `True` but no service -> reboot, then re-run the SSH bootstrap one-liner.
+- A "reboot pending" flag on its own does not prove OpenSSH needs the reboot - the OpenVPN TAP
+  driver install sets the same flag.
+
+After any fix, re-run the SSH bootstrap one-liner (it is idempotent).
+
 ## Linux: SSH access for Hermes
 
 ```bash
