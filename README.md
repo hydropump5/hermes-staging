@@ -305,13 +305,18 @@ An exclusion does not restore a file Defender already quarantined: use Windows S
 threat protection > Protection history > select the item > Allow on device, or rebuild /
 re-download the file now that the exclusion exists. Do not exclude the whole Downloads folder.
 
-### PoE 2 build files (ED Contagion Lich, deadrabbit) - copy into your BuildPlanner folder
+### PoE 2 build files (staged) - copy into your BuildPlanner folder
 
-The four in-game Build Planner files for the guide (ACT 1, ACT 2, ACT 3, ACT 4 - Endgame) were
-exported from the Mobalytics build page and are staged on DREW-DESKTOP at
-`C:\Users\hermes.DREW-DESKTOP\poe2-build-files\`. The `hermes` account cannot write into
-`C:\Users\drewm\Documents`, so run this block once as Drew (normal PowerShell, no admin needed) to
-copy them where the game reads them:
+The in-game Build Planner `.build` files for these Mobalytics guides are staged on DREW-DESKTOP at
+`C:\Users\hermes.DREW-DESKTOP\poe2-build-files\`:
+
+- ED Contagion Lich (deadrabbit): ACT 1, ACT 2, ACT 3, ACT 4 - Endgame.
+- Cyclone / Charged Slash Master at Arms Duelist (Lolcohol): Lvl 1-23, Lvl 23-46, Lvl 46-65,
+  Early Endgame, Endgame, Late Endgame (Full screen), Speed (NO JEWEL), Speed (High-end).
+
+The `hermes` account cannot write into `C:\Users\drewm\Documents`, so run this block once as
+Drew (normal PowerShell, no admin needed) whenever new files were staged, to copy them where the
+game reads them:
 
 ```powershell
 $src = 'C:\Users\hermes.DREW-DESKTOP\poe2-build-files'
@@ -322,8 +327,7 @@ Get-ChildItem -LiteralPath $dst -Filter '*.build' | Select-Object Name, Length, 
 "Installed to: $dst"
 ```
 
-Then open the in-game Build Planner - the four variants appear there (ACT 4 - Endgame is the
-mapping/endgame tree, ACT 2 is the one active in the guide link you sent).
+Then open the in-game Build Planner - the builds appear there.
 
 ## Linux: SSH access for Hermes
 
