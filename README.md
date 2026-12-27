@@ -329,6 +329,24 @@ Get-ChildItem -LiteralPath $dst -Filter '*.build' | Select-Object Name, Length, 
 
 Then open the in-game Build Planner - the builds appear there.
 
+### Troubleshooting: DREW-DESKTOP online but Hermes cannot reach SSH
+
+If the PC is powered on and in use, but the Hermes server sees no TCP 22 (connection times out
+while ARP for 192.168.0.251 still answers), run this block in PowerShell on the PC and paste the
+output:
+
+```powershell
+ipconfig | Select-String -Pattern 'adapter|IPv4|Media State|Description'
+Get-Service sshd | Select-Object Name, Status, StartType
+Get-NetFirewallRule -Name OpenSSH-Server-In-TCP | Select-Object Name, Enabled, Direction, Action, Profile
+Get-NetFirewallRule -Name OpenSSH-Server-In-TCP | Get-NetFirewallAddressFilter | Select-Object RemoteAddress
+Get-NetFirewallRule -Name OpenSSH-Server-In-TCP | Get-NetFirewallPortFilter | Select-Object Protocol, LocalPort
+Get-NetConnectionProfile | Select-Object Name, NetworkCategory
+```
+
+What to look for: IPv4 = 192.168.0.251 on the connected adapter; sshd Status = Running;
+the firewall rule Enabled = True with RemoteAddress 192.168.0.225 and LocalPort 22.
+
 ## Linux: SSH access for Hermes
 
 ```bash
