@@ -347,6 +347,17 @@ Get-NetConnectionProfile | Select-Object Name, NetworkCategory
 What to look for: IPv4 = 192.168.0.251 on the connected adapter; sshd Status = Running;
 the firewall rule Enabled = True with RemoteAddress 192.168.0.225 and LocalPort 22.
 
+If `sshd` shows **Status = Stopped** and **StartType = Manual**, that is the cause - port 22 is
+silent. Fix it in an elevated PowerShell window (once; this sets it back to Automatic):
+
+```powershell
+Set-Service sshd -StartupType Automatic
+Start-Service sshd
+Get-Service sshd | Select-Object Status, StartType
+```
+
+Then tell Hermes - the SSH connection works again without any other change.
+
 ## Linux: SSH access for Hermes
 
 ```bash
