@@ -25,8 +25,9 @@ SSH config alias `basement-pc`; host key `SHA256:KOH3b3ArZz/tVvJMQJZuA8HlMSvVSh+
   account with no Windows profile (issue #2499; see fix section below).
 - After the first SSH login the profile is `C:\Users\hermes.DREW-DESKTOP` (the old pre-staged
   `C:\Users\hermes\.ssh` folder is now unused but harmless).
-- OpenVPN server is installed and running; the OPNsense port forward
-  `WAN UDP 1194 -> 192.168.0.251 UDP 1194` is still to be added for outside access.
+- OpenVPN is not needed: LAN SSH from the Hermes server is all that is required, and
+  outside access is handled by Tailscale when wanted. Remove the OpenVPN server that was
+  installed on 2026-12-25 with `windows/remove-openvpn.ps1` (see "Windows: remove OpenVPN").
 
 ## Copy-paste quick runs
 
@@ -56,10 +57,10 @@ iwr -useb https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/windows/boo
 iwr -useb https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/windows/install-openssh-from-msi.ps1 -OutFile "$env:TEMP\install-openssh-from-msi.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\install-openssh-from-msi.ps1"
 ```
 
-**OpenVPN server:**
+**Remove OpenVPN (cleanup - not needed for LAN SSH):**
 
 ```powershell
-iwr -useb https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/windows/install-openvpn-server.ps1 -OutFile "$env:TEMP\install-openvpn-server.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\install-openvpn-server.ps1"
+iwr -useb https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/windows/remove-openvpn.ps1 -OutFile "$env:TEMP\remove-openvpn.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\remove-openvpn.ps1"
 ```
 
 **Linux hosts (as root):**
@@ -76,7 +77,8 @@ curl -fsSL https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/linux/boot
 | `windows/install-openssh-from-msi.ps1` | Windows 10/11 | Fallback: install OpenSSH Server from Microsoft's Win32-OpenSSH MSI when the `OpenSSH.Server` optional feature is stuck in `InstallPending` |
 | `windows/fix-ssh-key-location.ps1` | Windows 10/11 | Fix key auth for a local account with no Windows profile yet (Win32-OpenSSH issue #2499): key under `C:\ProgramData\ssh\keys\<user>\authorized_keys` + global `AuthorizedKeysFile` |
 | `windows/defender-allow-flagged-file.ps1` | Windows 10/11 | Add a Windows Defender exclusion for the file(s) Defender flagged in Downloads (or `-Path` / `-Folder`) |
-| `windows/install-openvpn-server.ps1` | Windows 10/11 | Install OpenVPN, build a CA + server/client certs, write server and client profiles, start the service, open UDP 1194 |
+| `windows/remove-openvpn.ps1` | Windows 10/11 | Uninstall OpenVPN, remove leftovers (services, folders, startup entry, firewall rule, Hermes work dir) |
+| `windows/install-openvpn-server.ps1` | Windows 10/11 | Deprecated: OpenVPN server setup (not needed for LAN SSH; superseded by `remove-openvpn.ps1`) |
 | `windows/diagnostics.ps1` | Windows 10/11 | Read-only report: OS, adapters, sshd config/service, firewall rules, accounts, OpenVPN state |
 | `linux/bootstrap-ssh-access.sh` | Linux | Same SSH bootstrap for Linux (openssh-server, user, key, sshd drop-in, ufw/firewalld) |
 | `keys/hermes-remote.pub` | - | Hermes' public key (the same key the scripts embed) |
@@ -119,7 +121,35 @@ ssh -i ~/.ssh/hermes-remote-windows hermes@192.168.0.251 hostname
 
 Keep password login enabled until that succeeds.
 
-## Windows: OpenVPN server
+## Windows: remove OpenVPN (cleanup)
+
+The OpenVPN server installed on DREW-DESKTOP is not needed for SSH access: the Hermes
+server is on the same LAN and reaches `hermes@192.168.0.251` directly. Run this in an
+elevated PowerShell window (it also re-launches itself elevated for the UAC prompt) to
+remove OpenVPN and its leftovers:
+
+```powershell
+iwr -useb https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/windows/remove-openvpn.ps1 -OutFile "$env:TEMP\remove-openvpn.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\remove-openvpn.ps1"
+```
+
+What it does (idempotent - safe to re-run):
+
+1. Stops the OpenVPN GUI and service processes.
+2. Uninstalls the OpenVPN community package via winget (falls back to `msiexec /x`).
+3. Removes leftover `OpenVPNService*` services and the `HermesOpenVPN-In` firewall rule.
+4. Deletes `C:\Program Files\OpenVPN`, `C:\ProgramData\OpenVPN` and
+   `C:\ProgramData\hermes-openvpn` (CA, certs, client `.ovpn` profiles) - pass
+   `-KeepWorkDir` to keep the Hermes work directory.
+5. Removes any OpenVPN GUI startup entry (Run key / Startup folder).
+6. Prints a summary; a reboot clears a lingering `TAP-Windows Adapter V9` if one remains.
+
+It does not touch OpenSSH, sshd, the `hermes` account or the SSH firewall rule.
+
+## Windows: OpenVPN server (deprecated)
+
+Not needed for LAN-based SSH access; prefer Tailscale for outside access. Kept only for
+reference - use `windows/remove-openvpn.ps1` to clean up an existing install.
 
 ```powershell
 iwr -useb https://cdn.jsdelivr.net/gh/hydropump5/hermes-staging@main/windows/install-openvpn-server.ps1 -OutFile "$env:TEMP\install-openvpn-server.ps1"
